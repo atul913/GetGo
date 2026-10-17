@@ -3789,11 +3789,8 @@
             const stopsCount = intermediateStops.length;
             const routeNamePrefix = route.routeName.split(' ')[0].replace(/[:-]+$/, '');
 
-            // Check if active bus exists on the route (match by numeric routeId)
-            const isLive = latestActiveBusesList.some(bus => {
-                if (!bus.coordinates) return false;
-                return bus.routeId && route.routeId && bus.routeId === route.routeId;
-            });
+            // Check if active bus exists on the route
+            const isLive = latestActiveBusesList.some(bus => isBusMatchingRoute(bus, route));
 
             const liveStatusHtml = isLive
                 ? `<span class="bus-card-status active live-pill" style="display:flex; align-items:center; gap:5px; font-weight:600;"><span class="live-dot" style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#EF4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); animation: live-pulse-coral 1.2s infinite;"></span>LIVE</span>`
@@ -3853,7 +3850,7 @@
                                 </div>
                             </div>
                             
-                            <button class="btn-track-bus" onclick="trackBusOnMap(${route.routeId}, '${routeNamePrefix}')">
+                            <button class="btn-track-bus" onclick="trackBusOnMap('${route.routeId || ''}', '${routeNamePrefix}')">
                                 <i class="fa-solid fa-location-crosshairs"></i> Track Bus
                             </button>
                         </div>
@@ -3933,17 +3930,33 @@
             }
         }
 
+        function isBusMatchingRoute(bus, route) {
+            if (!bus || !bus.coordinates || !route) return false;
+            // 1. Match by routeId (type-agnostic, handles both number and string)
+            if (bus.routeId != null && route.routeId != null && String(bus.routeId).trim() === String(route.routeId).trim()) {
+                return true;
+            }
+            // 2. Fallback match by routeName or prefix
+            if (bus.routeName && route.routeName) {
+                const bName = bus.routeName.toLowerCase().trim();
+                const rName = route.routeName.toLowerCase().trim();
+                const rPrefix = rName.split(' ')[0].replace(/[:-]+$/, '');
+                if (bName === rName || rName.includes(bName) || bName.includes(rName) || (rPrefix && bName.includes(rPrefix))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         function trackBusOnMap(routeId, routeNamePrefix) {
             if (!latestActiveBusesList.length) {
                 showMapToast(`No live bus found active for ${routeNamePrefix}`);
                 return;
             }
 
-            // Match by numeric routeId
-            const matchingBuses = latestActiveBusesList.filter(bus => {
-                if (!bus.coordinates) return false;
-                return bus.routeId && routeId && bus.routeId === routeId;
-            });
+            // Match active buses to the route
+            const targetRoute = currentlySelectedRoute || { routeId: routeId, routeName: routeNamePrefix };
+            const matchingBuses = latestActiveBusesList.filter(bus => isBusMatchingRoute(bus, targetRoute));
 
             if (matchingBuses.length > 0) {
                 // Fly to the first matching bus
@@ -3971,11 +3984,8 @@
             if (startBusIcon) startBusIcon.innerHTML = '';
             if (endBusIcon) endBusIcon.innerHTML = '';
 
-            // Filter active buses matching this route by numeric routeId
-            const matchingBuses = buses.filter(bus => {
-                if (!bus.coordinates) return false;
-                return bus.routeId && currentlySelectedRoute.routeId && bus.routeId === currentlySelectedRoute.routeId;
-            });
+            // Filter active buses matching this route
+            const matchingBuses = (buses || []).filter(bus => isBusMatchingRoute(bus, currentlySelectedRoute));
 
             if (!matchingBuses.length) return;
 
