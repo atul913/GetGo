@@ -3649,12 +3649,25 @@
                 const legFlowHtml = legs.join('<i class="fa-solid fa-arrow-right timeline-arrow"></i>');
                 const escapedRoute = JSON.stringify(route).replace(/"/g, '&quot;');
 
+                // Check live status for this planned route (meets Condition 1 in-order & Condition 2 not passed start stop)
+                const routeBuses = latestActiveBusesList.filter(bus => isBusMatchingRoute(bus, route));
+                const eligibleBuses = routeBuses.filter(bus => getBusEligibilityForTrip(bus, route).eligible);
+                const hasPassedBuses = routeBuses.filter(bus => getBusEligibilityForTrip(bus, route).hasPassed);
+
+                let cardLivePill = '';
+                if (eligibleBuses.length > 0) {
+                    cardLivePill = `<span class="journey-direct-pill" style="background: rgba(239, 68, 68, 0.12); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.25); display: flex; align-items: center; gap: 4px; font-weight: 700;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#EF4444; animation: live-pulse-coral 1.2s infinite;"></span>LIVE BUS</span>`;
+                } else if (hasPassedBuses.length > 0) {
+                    cardLivePill = `<span class="journey-direct-pill" style="background: rgba(245, 158, 11, 0.12); color: #D97706; border: 1px solid rgba(245, 158, 11, 0.25);"><i class="fa-solid fa-clock-rotate-left"></i> Passed stop</span>`;
+                }
+
                 return `
                     <div class="journey-card" onclick="mapPlannedRoute(${escapedRoute}, ${walkToStartDist}, ${walkToEndDist})">
                         <div class="journey-card-head">
-                            <div style="display:flex; align-items:center;">
+                            <div style="display:flex; align-items:center; gap: 6px;">
                                 <span class="journey-duration">${totalDuration} min</span>
                                 <span class="journey-direct-pill">Direct</span>
+                                ${cardLivePill}
                             </div>
                             <span class="journey-price">₹${totalCost}</span>
                         </div>
@@ -3789,12 +3802,18 @@
             const stopsCount = intermediateStops.length;
             const routeNamePrefix = route.routeName.split(' ')[0].replace(/[:-]+$/, '');
 
-            // Check if active bus exists on the route
-            const isLive = latestActiveBusesList.some(bus => isBusMatchingRoute(bus, route));
+            // Check Condition 2: Active buses on route that have NOT passed the start stop yet
+            const routeBuses = latestActiveBusesList.filter(bus => isBusMatchingRoute(bus, route));
+            const eligibleBuses = routeBuses.filter(bus => getBusEligibilityForTrip(bus, route).eligible);
+            const passedBuses = routeBuses.filter(bus => getBusEligibilityForTrip(bus, route).hasPassed);
 
-            const liveStatusHtml = isLive
-                ? `<span class="bus-card-status active live-pill" style="display:flex; align-items:center; gap:5px; font-weight:600;"><span class="live-dot" style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#EF4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); animation: live-pulse-coral 1.2s infinite;"></span>LIVE</span>`
-                : ``;
+            let liveStatusHtml = '';
+            if (eligibleBuses.length > 0) {
+                const countBadge = eligibleBuses.length > 1 ? ` (${eligibleBuses.length})` : '';
+                liveStatusHtml = `<span class="bus-card-status active live-pill" style="display:flex; align-items:center; gap:5px; font-weight:600;"><span class="live-dot" style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#EF4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); animation: live-pulse-coral 1.2s infinite;"></span>LIVE${countBadge}</span>`;
+            } else if (passedBuses.length > 0) {
+                liveStatusHtml = `<span class="bus-card-status passed-pill" style="display:flex; align-items:center; gap:5px; font-weight:600; font-size:11px; background: rgba(245, 158, 11, 0.12); color: #D97706; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(245, 158, 11, 0.25);"><i class="fa-solid fa-clock-rotate-left"></i>BUS PASSED STOP</span>`;
+            }
 
             timelineHtml += `
                 <div class="timeline-item bus-leg">
@@ -3948,6 +3967,94 @@
             return false;
         }
 
+        /**
+         * Check if a live bus has passed the user's boarding stop yet.
+         * Evaluates:
+         * 1. Condition 1: Bus is on the matching route.
+         * 2. Condition 2: Bus's current position is approaching or at the boarding stop (busSeq <= startSeq).
+         */
+        function getBusEligibilityForTrip(bus, route) {
+            if (!bus || !bus.coordinates || !route) {
+                return { eligible: false, hasPassed: false, reason: 'no_data' };
+            }
+
+            if (!isBusMatchingRoute(bus, route)) {
+                return { eligible: false, hasPassed: false, reason: 'route_mismatch' };
+            }
+
+            const startSeq = route.startSequence != null
+                ? route.startSequence
+                : (route.stops && route.stops[0] ? route.stops[0].stopSequence : 1);
+
+            const stopList = (route.allRouteStops && route.allRouteStops.length > 0)
+                ? route.allRouteStops
+                : (route.stops || []);
+
+            if (stopList.length === 0) {
+                return { eligible: true, hasPassed: false, stopsAway: 0, statusText: 'Active' };
+            }
+
+            // Find closest stop on the route to the bus coordinates
+            let closestStop = null;
+            let minDistance = Infinity;
+
+            for (let i = 0; i < stopList.length; i++) {
+                const s = stopList[i];
+                const d = getDistanceMeters(
+                    bus.coordinates.latitude,
+                    bus.coordinates.longitude,
+                    s.latitude,
+                    s.longitude
+                );
+                if (d < minDistance) {
+                    minDistance = d;
+                    closestStop = s;
+                }
+            }
+
+            if (!closestStop) {
+                return { eligible: false, hasPassed: false, reason: 'no_closest_stop' };
+            }
+
+            const busSeq = closestStop.stopSequence;
+
+            // Approaching boarding stop (busSeq < startSeq)
+            if (busSeq < startSeq) {
+                const stopsAway = startSeq - busSeq;
+                return {
+                    eligible: true,
+                    hasPassed: false,
+                    stopsAway: stopsAway,
+                    statusText: `${stopsAway} stop${stopsAway > 1 ? 's' : ''} away`,
+                    closestStop,
+                    minDistance
+                };
+            }
+
+            // At or arriving at boarding stop (busSeq === startSeq)
+            if (busSeq === startSeq) {
+                return {
+                    eligible: true,
+                    hasPassed: false,
+                    stopsAway: 0,
+                    statusText: 'Arriving at boarding stop',
+                    closestStop,
+                    minDistance
+                };
+            }
+
+            // Passed boarding stop (busSeq > startSeq)
+            const stopsPast = busSeq - startSeq;
+            return {
+                eligible: false,
+                hasPassed: true,
+                stopsPast: stopsPast,
+                statusText: `Passed your stop (${stopsPast} stop${stopsPast > 1 ? 's' : ''} ahead)`,
+                closestStop,
+                minDistance
+            };
+        }
+
         function trackBusOnMap(routeId, routeNamePrefix) {
             if (!latestActiveBusesList.length) {
                 showMapToast(`No live bus found active for ${routeNamePrefix}`);
@@ -3956,21 +4063,48 @@
 
             // Match active buses to the route
             const targetRoute = currentlySelectedRoute || { routeId: routeId, routeName: routeNamePrefix };
-            const matchingBuses = latestActiveBusesList.filter(bus => isBusMatchingRoute(bus, targetRoute));
+            const routeBuses = latestActiveBusesList.filter(bus => isBusMatchingRoute(bus, targetRoute));
 
-            if (matchingBuses.length > 0) {
-                // Fly to the first matching bus
-                const matchingBus = matchingBuses[0];
+            if (!routeBuses.length) {
+                showMapToast(`No live bus found active for ${routeNamePrefix}`);
+                return;
+            }
+
+            // Evaluate Condition 2: Filter active buses that have NOT passed the boarding stop yet
+            const eligibleBuses = [];
+            const passedBuses = [];
+
+            routeBuses.forEach(bus => {
+                const status = getBusEligibilityForTrip(bus, targetRoute);
+                if (status.eligible) {
+                    eligibleBuses.push({ bus, status });
+                } else if (status.hasPassed) {
+                    passedBuses.push({ bus, status });
+                }
+            });
+
+            if (eligibleBuses.length > 0) {
+                // Pick the bus closest to the boarding stop
+                eligibleBuses.sort((a, b) => a.status.stopsAway - b.status.stopsAway);
+                const best = eligibleBuses[0];
+                const matchingBus = best.bus;
                 const { latitude: lat, longitude: lng } = matchingBus.coordinates;
+
                 map.flyTo([lat, lng], 17, { duration: 1.2 });
-                showMapToast(`Tracking bus: ${matchingBus.busId} (${matchingBuses.length} active on route)`);
+                const detail = best.status.stopsAway === 0
+                    ? 'At your boarding stop'
+                    : `${best.status.stopsAway} stop${best.status.stopsAway > 1 ? 's' : ''} away`;
+                showMapToast(`Tracking bus: ${matchingBus.busId} (${detail})`);
 
                 const marker = busMarkers.get(matchingBus.busId);
                 if (marker) {
                     marker.openPopup();
                 }
+            } else if (passedBuses.length > 0) {
+                const firstStopName = (targetRoute.stops && targetRoute.stops[0]) ? targetRoute.stops[0].stopName : 'your boarding stop';
+                showMapToast(`Active bus (${passedBuses[0].bus.busId}) has already passed ${firstStopName}`);
             } else {
-                showMapToast(`No live bus found active for ${routeNamePrefix}`);
+                showMapToast(`No live bus currently approaching your boarding stop`);
             }
         }
 
