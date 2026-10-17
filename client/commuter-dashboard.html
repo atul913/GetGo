@@ -3789,12 +3789,10 @@
             const stopsCount = intermediateStops.length;
             const routeNamePrefix = route.routeName.split(' ')[0].replace(/[:-]+$/, '');
 
-            // Check if active bus exists on the route
+            // Check if active bus exists on the route (match by numeric routeId)
             const isLive = latestActiveBusesList.some(bus => {
                 if (!bus.coordinates) return false;
-                const busIdLower = bus.busId.toLowerCase();
-                return route.routeName.toLowerCase().includes(busIdLower) ||
-                    busIdLower.includes(routeNamePrefix.toLowerCase());
+                return bus.routeId && route.routeId && bus.routeId === route.routeId;
             });
 
             const liveStatusHtml = isLive
@@ -3855,7 +3853,7 @@
                                 </div>
                             </div>
                             
-                            <button class="btn-track-bus" onclick="trackBusOnMap('${routeNamePrefix}')">
+                            <button class="btn-track-bus" onclick="trackBusOnMap(${route.routeId}, '${routeNamePrefix}')">
                                 <i class="fa-solid fa-location-crosshairs"></i> Track Bus
                             </button>
                         </div>
@@ -3935,23 +3933,24 @@
             }
         }
 
-        function trackBusOnMap(routeNamePrefix) {
-            if (!routeNamePrefix || !latestActiveBusesList.length) {
+        function trackBusOnMap(routeId, routeNamePrefix) {
+            if (!latestActiveBusesList.length) {
                 showMapToast(`No live bus found active for ${routeNamePrefix}`);
                 return;
             }
 
-            const matchingBus = latestActiveBusesList.find(bus => {
+            // Match by numeric routeId
+            const matchingBuses = latestActiveBusesList.filter(bus => {
                 if (!bus.coordinates) return false;
-                const busIdLower = bus.busId.toLowerCase();
-                return currentlySelectedRoute.routeName.toLowerCase().includes(busIdLower) ||
-                    busIdLower.includes(routeNamePrefix.toLowerCase());
+                return bus.routeId && routeId && bus.routeId === routeId;
             });
 
-            if (matchingBus) {
+            if (matchingBuses.length > 0) {
+                // Fly to the first matching bus
+                const matchingBus = matchingBuses[0];
                 const { latitude: lat, longitude: lng } = matchingBus.coordinates;
                 map.flyTo([lat, lng], 17, { duration: 1.2 });
-                showMapToast(`Tracking bus: ${matchingBus.busId}`);
+                showMapToast(`Tracking bus: ${matchingBus.busId} (${matchingBuses.length} active on route)`);
 
                 const marker = busMarkers.get(matchingBus.busId);
                 if (marker) {
@@ -3972,14 +3971,10 @@
             if (startBusIcon) startBusIcon.innerHTML = '';
             if (endBusIcon) endBusIcon.innerHTML = '';
 
-            const routeNamePrefix = currentlySelectedRoute.routeName.split(' ')[0].replace(/[:-]+$/, '').toLowerCase();
-
-            // Filter active buses matching this route
+            // Filter active buses matching this route by numeric routeId
             const matchingBuses = buses.filter(bus => {
                 if (!bus.coordinates) return false;
-                const busIdLower = bus.busId.toLowerCase();
-                return currentlySelectedRoute.routeName.toLowerCase().includes(busIdLower) ||
-                    busIdLower.includes(routeNamePrefix);
+                return bus.routeId && currentlySelectedRoute.routeId && bus.routeId === currentlySelectedRoute.routeId;
             });
 
             if (!matchingBuses.length) return;
