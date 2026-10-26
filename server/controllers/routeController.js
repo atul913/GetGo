@@ -122,6 +122,7 @@ const planRoute = async (req, res) => {
                 const endSeq = rs.stopSequence;
                 if (startSeq < endSeq) {
                     const route = await Route.findOne({ routeId });
+                    if (route) {
                         const intermediateRouteStops = await RouteStop.find({
                             routeId,
                             stopSequence: { $gte: startSeq, $lte: endSeq }
