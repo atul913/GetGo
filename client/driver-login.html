@@ -16,10 +16,16 @@
         <!-- Body -->
         <div class="auth-body">
 
-            <!-- Back link -->
-            <a href="index.html" class="back-link" style="justify-content:flex-start; margin-bottom:18px;">
-                <i class="fa-solid fa-arrow-left"></i> Back to role select
-            </a>
+            <!-- Back link + Language Toggle -->
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+                <a href="index.html" class="back-link" style="justify-content:flex-start;margin-bottom:0;">
+                    <i class="fa-solid fa-arrow-left"></i> Back to role select
+                </a>
+                <button type="button" data-lang-toggle onclick="toggleAppLanguage()" title="हिन्दी में बदलें"
+                    style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface-0);color:var(--text-100);font-size:12px;font-weight:700;cursor:pointer;">
+                    <i class="fa-solid fa-language"></i><span data-lang-toggle-label>हिं</span>
+                </button>
+            </div>
 
             <div class="auth-card">
 
@@ -200,6 +206,7 @@
             showMessage("");
         }
     </script>
+    <script src="js/hindi-translate.js"></script>
 </body>
 
 </html>

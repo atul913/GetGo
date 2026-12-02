@@ -29,13 +29,19 @@
             </a>
 
             <!-- Desktop Login Actions -->
-            <div class="header-actions" id="headerActions">
-                <a href="commuter-login.html" class="btn-commuter-link" id="headerCommuterBtn">
-                    Commuter login
-                </a>
-                <a href="driver-login.html" class="btn-driver-pill" id="headerDriverBtn">
-                    Driver login
-                </a>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <button type="button" data-lang-toggle onclick="toggleAppLanguage()" title="हिन्दी में बदलें"
+                    class="btn-driver-pill" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;cursor:pointer;">
+                    <i class="fa-solid fa-language"></i><span data-lang-toggle-label>हिं</span>
+                </button>
+                <div class="header-actions" id="headerActions">
+                    <a href="commuter-login.html" class="btn-commuter-link" id="headerCommuterBtn">
+                        Commuter login
+                    </a>
+                    <a href="driver-login.html" class="btn-driver-pill" id="headerDriverBtn">
+                        Driver login
+                    </a>
+                </div>
             </div>
 
             <!-- Mobile Hamburger Button -->
@@ -313,6 +319,7 @@
             if (e.key === 'Escape') closeMenu();
         });
     </script>
+    <script src="js/hindi-translate.js"></script>
 </body>
 
 </html>
