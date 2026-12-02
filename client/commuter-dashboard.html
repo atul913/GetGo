@@ -783,7 +783,9 @@
                     <i class="fa-solid fa-route"></i> GetGo
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;">
-                    <button class="topbar-action lang-toggle-btn" data-lang-toggle onclick="toggleAppLanguage()" title="हिन्दी में बदलें" style="width:auto !important;padding:0 12px !important;gap:6px;font-size:12px;font-weight:700;">
+                    <button class="topbar-action lang-toggle-btn" data-lang-toggle onclick="toggleAppLanguage()"
+                        title="हिन्दी में बदलें"
+                        style="width:auto !important;padding:0 12px !important;gap:6px;font-size:12px;font-weight:700;">
                         <i class="fa-solid fa-language"></i><span data-lang-toggle-label>हिं</span>
                     </button>
                     <button class="topbar-action" onclick="handleLogout()" title="Logout">
@@ -822,24 +824,13 @@
                     <div class="bus-rows" id="dynamic-bus-list">
                         <div class="bus-row" onclick="showMapPanel()">
                             <div class="bus-row-left">
-                                <i class="bus-row-icon fa-solid fa-bus"></i>
+                                <i class="bus-row-icon fa-solid fa-bus" style="opacity:0.45;"></i>
                                 <div>
-                                    <div class="bus-num">M-22</div>
-                                    <div class="bus-dir">To Indore Railway Station</div>
+                                    <div class="bus-num" style="color:var(--text-300);">No live buses right now</div>
+                                    <div class="bus-dir">No buses are currently active on the road</div>
                                 </div>
                             </div>
-                            <div class="bus-time">12:15 PM</div>
-                        </div>
-                        <span class="stop-card-divider"></span>
-                        <div class="bus-row" onclick="showMapPanel()">
-                            <div class="bus-row-left">
-                                <i class="bus-row-icon fa-solid fa-bus"></i>
-                                <div>
-                                    <div class="bus-num">M-22</div>
-                                    <div class="bus-dir">To Rajwada Circle</div>
-                                </div>
-                            </div>
-                            <div class="bus-time">01:00 PM</div>
+                            <div class="bus-time"></div>
                         </div>
                     </div>
                 </div>
@@ -1476,17 +1467,10 @@
                 if (!buses.length) {
                     listEl.innerHTML = `
           <div class="bus-row" onclick="showMapPanel()">
-            <div class="bus-row-left"><i class="bus-row-icon fa-solid fa-bus"></i>
-              <div><div class="bus-num">M-22</div><div class="bus-dir">To Indore Railway Station</div></div>
+            <div class="bus-row-left"><i class="bus-row-icon fa-solid fa-bus" style="opacity:0.45;"></i>
+              <div><div class="bus-num" style="color:var(--text-300);">No live buses right now</div><div class="bus-dir">No buses are currently active on the road</div></div>
             </div>
-            <div class="bus-time">12:15 PM</div>
-          </div>
-          <span class="stop-card-divider"></span>
-          <div class="bus-row" onclick="showMapPanel()">
-            <div class="bus-row-left"><i class="bus-row-icon fa-solid fa-bus"></i>
-              <div><div class="bus-num">M-22</div><div class="bus-dir">To Rajwada Circle</div></div>
-            </div>
-            <div class="bus-time">01:00 PM</div>
+            <div class="bus-time"></div>
           </div>`;
                 } else {
                     listEl.innerHTML = buses.map(b => `

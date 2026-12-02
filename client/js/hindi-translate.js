@@ -172,6 +172,8 @@
         "Search failed": "खोज विफल",
         "Connection error": "कनेक्शन त्रुटि",
         "Fetching live buses...": "लाइव बसें प्राप्त की जा रही हैं...",
+        "No live buses right now": "अभी कोई लाइव बस नहीं है",
+        "No buses are currently active on the road": "वर्तमान में सड़क पर कोई बस सक्रिय नहीं है",
         "No live buses active": "कोई लाइव बस सक्रिय नहीं है",
         "There are currently no active drivers broadcasting location on routes passing through this stop.": "वर्तमान में इस स्टॉप से गुज़रने वाले रूटों पर कोई सक्रिय ड्राइवर लोकेशन प्रसारित नहीं कर रहा है।",
         "Failed to load live buses": "लाइव बसें लोड करने में विफल",
