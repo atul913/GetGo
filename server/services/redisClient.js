@@ -58,36 +58,53 @@ const mockClient = {
     connect: async () => {
         console.log("[Redis Mock] Connected successfully");
     },
-    quit: async () => {},
+    quit: async () => { },
     isMock: true
 };
 
 if (useRedis) {
-    const url = process.env.REDIS_URL || "redis://localhost:6379";
-    console.log(`[Redis] Connecting to database at: ${url}`);
-    
-    client = createClient({ url });
-    
-    client.on("error", (err) => {
-        console.error("[Redis Client Error]", err.message);
-    });
-
-    // Proactively connect
-    client.connect().catch((err) => {
-        console.warn("[Redis] Initial connection failed. Falling back to local Mock store.", err.message);
-        // Switch client reference to mockClient
+    const url = process.env.REDIS_URL;
+    if (!url) {
+        console.warn("[Redis] USE_REDIS=true but REDIS_URL is missing. Using local Mock store.");
         client = mockClient;
-    });
+    } else {
+        console.log(`[Redis] Connecting to database at: ${url}`);
+
+        client = createClient({
+            url,
+            socket: {
+                connectTimeout: 5000,
+                reconnectStrategy: (retries) => {
+                    if (retries >= 3) {
+                        return new Error("Redis max connection retries reached");
+                    }
+                    return Math.min((retries + 1) * 500, 2000);
+                }
+            }
+        });
+
+        client.on("error", (err) => {
+            console.error("[Redis Client Error]", err.message);
+        });
+
+        // Proactively connect; fall back cleanly to mockClient if unreachable
+        client.connect().catch((err) => {
+            console.warn("[Redis] Initial connection failed. Falling back to local Mock store.", err.message);
+            client = mockClient;
+        });
+    }
 } else {
     console.log("[Redis] Client disabled by config (USE_REDIS=false). Using local Mock store.");
     client = mockClient;
 }
 
+const getActiveClient = () => (client && (client.isMock || client.isReady) ? client : mockClient);
+
 module.exports = {
-    get: async (key) => client.get(key),
-    set: async (key, val, options) => client.set(key, val, options),
-    del: async (key) => client.del(key),
-    sAdd: async (key, member) => client.sAdd(key, member),
-    sRem: async (key, member) => client.sRem(key, member),
-    sMembers: async (key) => client.sMembers(key)
+    get: async (key) => getActiveClient().get(key),
+    set: async (key, val, options) => getActiveClient().set(key, val, options),
+    del: async (key) => getActiveClient().del(key),
+    sAdd: async (key, member) => getActiveClient().sAdd(key, member),
+    sRem: async (key, member) => getActiveClient().sRem(key, member),
+    sMembers: async (key) => getActiveClient().sMembers(key)
 };

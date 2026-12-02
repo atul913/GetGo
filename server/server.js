@@ -4,6 +4,7 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const cors = require("cors");
 
+const dns = require("dns");
 const mongoose = require("mongoose");
 
 const authRoutes = require("./routes/authRoutes");
@@ -12,21 +13,35 @@ const stopRoutes = require("./routes/stopRoutes");
 const routeRoutes = require("./routes/routeRoutes");
 const supportRoutes = require("./routes/supportRoutes");
 
-// Connect to MongoDB
+// Connect to MongoDB with automatic retry for transient startup/DNS issues
 const mongoUri = process.env.MONGODB_URI;
-if (mongoUri) {
+const connectMongo = () => {
+    if (!mongoUri) {
+        console.warn("MONGODB_URI environment variable is missing. Continuing without MongoDB connection.");
+        return;
+    }
+
+    // Work around Windows Node.js c-ares defaulting to loopback DNS (127.0.0.1), which breaks mongodb+srv SRV lookups
+    const dnsServers = dns.getServers();
+    if (mongoUri.startsWith("mongodb+srv://") && dnsServers.length === 1 && (dnsServers[0] === "127.0.0.1" || dnsServers[0] === "::1")) {
+        dns.setServers(["8.8.8.8", "1.1.1.1"]);
+    }
+
     mongoose.connect(mongoUri)
         .then(() => console.log("Connected to MongoDB successfully"))
         .catch(err => {
             console.error("Failed to connect to MongoDB:", err.message);
-            console.warn("Continuing server execution without database connection.");
+            if (mongoUri.startsWith("mongodb+srv://") && err.message.includes("querySrv")) {
+                dns.setServers(["8.8.8.8", "1.1.1.1"]);
+            }
+            console.warn("Retrying MongoDB connection in 5s...");
+            setTimeout(connectMongo, 5000);
         });
-} else {
-    console.warn("MONGODB_URI environment variable is missing. Continuing without MongoDB connection.");
-}
+};
+connectMongo();
 
 const app = express();
-const port = process.env.PORT || 3000;
+const port = process.env.PORT;
 
 app.use(cors());
 app.use(express.json());

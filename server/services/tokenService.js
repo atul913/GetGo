@@ -1,7 +1,7 @@
 // services/tokenService.js
 const jwt = require("jsonwebtoken");
 
-const JWT_SECRET = process.env.JWT_SECRET || "getgo_development_jwt_secret_key_987654321";
+const JWT_SECRET = process.env.JWT_SECRET;
 
 /**
  * Creates a stateless JWT for the user.
@@ -10,9 +10,10 @@ const JWT_SECRET = process.env.JWT_SECRET || "getgo_development_jwt_secret_key_9
  * - driver: 30 days (30d)
  */
 const createToken = (phone, role) => {
+    if (!JWT_SECRET) throw new Error("JWT_SECRET is not defined");
     const cleanRole = role.toLowerCase().trim();
     const expiresIn = cleanRole === "driver" ? "30d" : "7d";
-    
+
     return jwt.sign({ phone, role: cleanRole }, JWT_SECRET, { expiresIn });
 };
 
