@@ -68,7 +68,8 @@ if (useRedis) {
         console.warn("[Redis] USE_REDIS=true but REDIS_URL is missing. Using local Mock store.");
         client = mockClient;
     } else {
-        console.log(`[Redis] Connecting to database at: ${url}`);
+        const safeUrl = url.replace(/\/\/[^@]+@/, "//***@");
+        console.log(`[Redis] Connecting to database at: ${safeUrl}`);
 
         client = createClient({
             url,
